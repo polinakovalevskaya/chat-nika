@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Чат</title>
 <meta name="theme-color" content="#171a21">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,14 +18,18 @@
     --mine:#2b4a8f; --in:#232833; --rec:#e05555;
   }
   *{box-sizing:border-box}
-  html,body{height:100%}
+  html,body{height:100%; margin:0}
   body{
     margin:0; background:var(--bg); color:var(--text);
     font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
-    display:flex; align-items:center; justify-content:center;
+    display:flex; align-items:stretch; justify-content:center;
+    overscroll-behavior:none;
   }
-  .app{width:min(100%,960px); height:100dvh; max-height:100dvh; display:flex; flex-direction:column; background:var(--panel); position:relative; overflow:hidden;}
-  @media(min-width:760px){ .app{height:92dvh; border-radius:16px; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.45); border:1px solid var(--line)} }
+  /* Высоту задаёт JS через --app-h по visualViewport: иначе на телефоне
+     клавиатура накрывает поле ввода, а 100dvh считается от полного экрана. */
+  .app{width:min(100%,960px); height:var(--app-h, 100dvh); max-height:var(--app-h, 100dvh);
+       display:flex; flex-direction:column; background:var(--panel); position:relative; overflow:hidden;}
+  @media(min-width:760px){ .app{height:92dvh; max-height:92dvh; border-radius:16px; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.45); border:1px solid var(--line)} }
 
   header{display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); background:var(--panel2); flex:none}
   header h1{font-size:15px; margin:0; font-weight:600; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
@@ -123,8 +127,11 @@
     <span class="dot" id="dot"></span>
     <h1 id="title">Чат <small>— подключение…</small></h1>
     <button class="btn icon" id="bell" type="button" title="Уведомления" aria-label="Уведомления">🔔</button>
-    <button class="btn" id="leave" type="button">Выйти</button>
+    <button class="btn icon" id="menuBtn" type="button" title="Ещё" aria-label="Ещё">⋯</button>
   </header>
+  <div class="menu" id="headMenu" hidden>
+    <button type="button" id="leaveBtn">Выйти из комнаты</button>
+  </div>
 
   <div class="banner" id="notifBanner" hidden>
     <span id="notifText">Включить уведомления о новых сообщениях</span>
@@ -951,7 +958,7 @@
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
   });
 
-  $('leave').addEventListener('click', () => {
+  function leaveRoom() {
     me = '';
     if (ws) { ws.onclose = null; ws.close(); ws = null; }
     log.innerHTML = '';
@@ -967,7 +974,54 @@
     baseTitle = 'Чат';
     document.title = baseTitle;
     title.innerHTML = 'Чат <small>— вышел</small>';
+  }
+  $('leaveBtn').addEventListener('click', () => { $('headMenu').hidden = true; leaveRoom(); });
+  $('menuBtn').addEventListener('click', (e) => { e.stopPropagation(); $('headMenu').hidden = !$('headMenu').hidden; });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#headMenu') && !e.target.closest('#menuBtn')) $('headMenu').hidden = true;
   });
+
+  // ---------- мобильная раскладка и клавиатура ----------
+  // На iOS/Android клавиатура уменьшает visualViewport, но не layout viewport.
+  // Подгоняем высоту приложения и держим ленту прокрученной к последнему сообщению.
+  const appEl = document.querySelector('.app');
+  function fitViewport() {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    if (window.innerWidth < 760) {
+      appEl.style.setProperty('--app-h', vv.height + 'px');
+      appEl.style.height = vv.height + 'px';
+      appEl.style.maxHeight = vv.height + 'px';
+      window.scrollTo(0, 0);
+    } else {
+      appEl.style.removeProperty('--app-h');
+      appEl.style.height = '';
+      appEl.style.maxHeight = '';
+    }
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => {
+      fitViewport();
+      setTimeout(() => { log.scrollTop = log.scrollHeight; }, 60);
+    });
+    window.visualViewport.addEventListener('scroll', fitViewport);
+  }
+  window.addEventListener('orientationchange', () => setTimeout(fitViewport, 200));
+  fitViewport();
+
+  // Тап по полю должен стабильно открывать клавиатуру: фокус ставим на pointerup,
+  // а при скрытой клавиатуре принудительно фокусируем снова.
+  input.addEventListener('pointerup', () => {
+    if (document.activeElement !== input) input.focus({ preventScroll: true });
+    setTimeout(() => { log.scrollTop = log.scrollHeight; }, 120);
+  });
+  input.addEventListener('touchstart', () => {
+    if (document.activeElement !== input) {
+      input.focus({ preventScroll: true });
+      setTimeout(() => { log.scrollTop = log.scrollHeight; }, 120);
+    }
+  }, { passive: true });
+  input.addEventListener('focus', () => { setTimeout(() => { log.scrollTop = log.scrollHeight; }, 150); });
 
   try {
     const last = localStorage.getItem('lastRoom');
