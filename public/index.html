@@ -1,0 +1,982 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Чат</title>
+<meta name="theme-color" content="#171a21">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Чат">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" href="/icon-192.png">
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --text:#e8eaef; --muted:#8a93a3; --accent:#4f8cff; --accent2:#3a6fd8;
+    --mine:#2b4a8f; --in:#232833; --rec:#e05555;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .app{width:min(100%,960px); height:100dvh; max-height:100dvh; display:flex; flex-direction:column; background:var(--panel); position:relative; overflow:hidden;}
+  @media(min-width:760px){ .app{height:92dvh; border-radius:16px; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.45); border:1px solid var(--line)} }
+
+  header{display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); background:var(--panel2); flex:none}
+  header h1{font-size:15px; margin:0; font-weight:600; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  header h1 small{color:var(--muted); font-weight:400}
+  .dot{width:8px;height:8px;border-radius:50%;background:#666;flex:none}
+  .dot.on{background:#43c47a; box-shadow:0 0 0 3px rgba(67,196,122,.18)}
+  .dot.off{background:var(--rec)}
+  .btn{border:1px solid var(--line); background:transparent; color:var(--text); border-radius:8px; padding:6px 10px; font:inherit; font-size:13px; cursor:pointer; white-space:nowrap}
+  .btn:hover{background:#262b36}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+  .btn.primary:hover{background:var(--accent2)}
+  .icon{width:40px; height:40px; padding:0; display:grid; place-items:center; font-size:18px; flex:none}
+
+  .users{display:flex; gap:6px; flex-wrap:wrap; padding:8px 16px; border-bottom:1px solid var(--line); min-height:38px; align-items:center; font-size:13px}
+  .users .count{color:var(--muted); margin-right:4px}
+  .chip{background:#262b36; border-radius:999px; padding:2px 10px; color:#cdd4e0; max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .chip.me{border:1px solid var(--accent)}
+
+  .banner{margin:0; padding:10px 16px; background:#26303f; border-bottom:1px solid var(--line); font-size:13px; color:#cfd9ea; display:flex; gap:10px; align-items:center}
+  .banner span{flex:1}
+
+  .log{flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:8px; overscroll-behavior:contain}
+  .msg{max-width:78%; padding:8px 12px; border-radius:14px; background:var(--in); align-self:flex-start; word-wrap:break-word; overflow-wrap:anywhere; white-space:pre-wrap}
+  .msg .who{display:block; font-size:12px; color:#9fb6e6; margin-bottom:2px; font-weight:600}
+  .msg.mine{align-self:flex-end; background:var(--mine)}
+  .msg.mine .who{display:none}
+  .msg .time{font-size:11px; color:#9aa4b6; margin-left:8px; float:right; margin-top:6px}
+  .msg.sticker{padding:0; background:transparent; border-radius:0}
+  .msg.sticker .st{width:120px; height:120px; display:block}
+  .msg.sticker .time{float:none; display:block; text-align:right; margin:0 2px 0 0}
+  .msg.voice{padding:6px 10px 6px 8px; display:flex; flex-direction:column; gap:2px}
+  .msg.voice audio{width:min(260px, 62vw); height:36px}
+  .sys{align-self:center; font-size:12px; color:var(--muted); background:transparent; text-align:center}
+  .msg .edited{font-size:11px; color:#9aa4b6; margin-left:6px}
+  .msg .gone{font-style:italic; color:var(--muted)}
+
+  .pinned{display:flex; align-items:center; gap:8px; padding:8px 16px; border-bottom:1px solid var(--line); background:#1b2231; font-size:13px; cursor:pointer}
+  .pinned .pin-ico{flex:none; opacity:.8}
+  .pinned .pin-body{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#cfd9ea}
+
+  .menu{position:fixed; z-index:60; background:#232833; border:1px solid var(--line); border-radius:12px; padding:6px; min-width:170px; box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  .menu button{display:block; width:100%; text-align:left; border:0; background:transparent; color:var(--text); font:inherit; font-size:14px; padding:9px 12px; border-radius:8px; cursor:pointer}
+  .menu button:hover{background:#2d3343}
+  .menu button.danger{color:#ff8a8a}
+
+  .sheet{position:fixed; inset:0; z-index:70; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; padding:20px}
+  .sheet .box{background:var(--panel2); border:1px solid var(--line); border-radius:14px; padding:18px; width:min(100%,420px); box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .sheet h3{margin:0 0 10px; font-size:16px}
+  .sheet .row{display:flex; gap:8px; justify-content:flex-end; margin-top:14px}
+
+  .typing{height:18px; padding:0 16px 4px; font-size:12px; color:var(--muted); flex:none}
+
+  footer{display:flex; gap:6px; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--panel2); flex:none; align-items:flex-end; flex-wrap:nowrap}
+  footer textarea{flex:1; resize:none; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font:inherit; font-size:15px; min-height:42px; max-height:120px; outline:none; min-width:0}
+  footer textarea:focus{border-color:var(--accent)}
+  footer .btn.icon{width:38px; height:38px; font-size:17px}
+  footer .btn.primary{padding:9px 12px; font-size:14px}
+  .rec-state{display:flex; align-items:center; gap:8px; flex:1; color:var(--text); font-size:14px; padding:6px 0; min-width:0}
+  .rec-state .pulse{width:10px;height:10px;border-radius:50%;background:var(--rec); animation:pulse 1s infinite; flex:none}
+  .rec-state .rec-label{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  @keyframes pulse{50%{opacity:.25}}
+
+  /* Стикеры: отдельная выезжающая панель с шапкой и кнопкой закрытия */
+  .sticker-sheet{position:absolute; left:0; right:0; bottom:0; z-index:40; background:var(--panel2); border-top:1px solid var(--line);
+    border-radius:14px 14px 0 0; box-shadow:0 -12px 40px rgba(0,0,0,.45); display:flex; flex-direction:column; max-height:60dvh}
+  .sticker-head{display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); flex:none}
+  .sticker-head .title{flex:1; font-size:14px; font-weight:600}
+  .tabs{display:flex; gap:6px; padding:8px 12px 0; overflow-x:auto; flex:none}
+  .tabs button{border:1px solid var(--line); background:transparent; color:var(--muted); border-radius:999px; padding:4px 12px; font:inherit; font-size:13px; cursor:pointer; white-space:nowrap}
+  .tabs button.on{background:var(--accent); border-color:var(--accent); color:#fff}
+  .sticker-body{display:grid; grid-template-columns:repeat(auto-fill, minmax(64px, 1fr)); gap:8px; padding:12px; overflow-y:auto; align-content:start}
+  .sticker-body button{border:0; background:transparent; padding:0; cursor:pointer; border-radius:12px; aspect-ratio:1; display:grid; place-items:center; overflow:hidden}
+  .sticker-body button:hover{background:#262b36}
+  .sticker-body .st{width:100%; height:100%; object-fit:contain; display:block}
+  .sticker-empty{grid-column:1/-1; color:var(--muted); font-size:13px; text-align:center; padding:18px 8px; line-height:1.5}
+
+  .msg.image{padding:4px}
+  .msg.image img{display:block; max-width:min(220px, 60vw); max-height:220px; border-radius:10px; object-fit:contain}
+  .msg.image .time{float:none; display:block; text-align:right; margin:2px 4px 0}
+
+  .login{flex:1; display:flex; align-items:center; justify-content:center; padding:24px}
+  .login form{width:min(100%,340px); display:flex; flex-direction:column; gap:12px}
+  .login h2{margin:0 0 4px; font-size:22px}
+  .login p{margin:0 0 8px; color:var(--muted); font-size:13px}
+  label{font-size:12px; color:var(--muted); margin-bottom:-8px}
+  input{background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:11px 12px; font:inherit; outline:none}
+  input:focus{border-color:var(--accent)}
+  .hidden{display:none !important}
+  .toast{position:fixed; left:50%; bottom:80px; transform:translateX(-50%); background:#2b3140; color:#fff; padding:10px 16px; border-radius:10px; font-size:13px; max-width:88vw; z-index:50; box-shadow:0 8px 30px rgba(0,0,0,.4)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <span class="dot" id="dot"></span>
+    <h1 id="title">Чат <small>— подключение…</small></h1>
+    <button class="btn icon" id="bell" type="button" title="Уведомления" aria-label="Уведомления">🔔</button>
+    <button class="btn" id="leave" type="button">Выйти</button>
+  </header>
+
+  <div class="banner" id="notifBanner" hidden>
+    <span id="notifText">Включить уведомления о новых сообщениях</span>
+    <button class="btn primary" id="notifEnable" type="button">Включить</button>
+  </div>
+
+  <div class="users" id="users" hidden></div>
+  <div class="pinned" id="pinned" hidden></div>
+  <div class="log" id="log" aria-live="polite"></div>
+  <div class="typing" id="typing"></div>
+
+  <div class="login" id="login">
+    <form id="loginForm">
+      <h2>Войти в чат</h2>
+      <p>Введите имя и название комнаты. Любой, кто откроет этот адрес и укажет ту же комнату, будет видеть сообщения.</p>
+      <label for="nick">Ваше имя</label>
+      <input id="nick" maxlength="24" required autocomplete="nickname" placeholder="Например, Аня">
+      <label for="room">Комната</label>
+      <input id="room" maxlength="40" required autocomplete="off" placeholder="Например, семья или проект">
+      <button class="btn primary" type="submit">Войти</button>
+    </form>
+  </div>
+
+  <div class="sticker-sheet" id="stickerPanel" hidden>
+    <div class="sticker-head">
+      <span class="title">Стикеры</span>
+      <label class="btn" for="stickerFile" style="font-size:13px">Загрузить</label>
+      <input id="stickerFile" type="file" accept="image/*" multiple hidden>
+      <button class="btn icon" id="stickerClose" type="button" aria-label="Закрыть" title="Закрыть">✕</button>
+    </div>
+    <div class="tabs" id="stickerTabs"></div>
+    <div class="sticker-body" id="stickerBody"></div>
+  </div>
+
+  <footer id="composer" hidden>
+    <button class="btn icon" id="stickerBtn" type="button" title="Стикеры" aria-label="Стикеры">😊</button>
+    <button class="btn icon" id="micBtn" type="button" title="Голосовое сообщение" aria-label="Голосовое сообщение">🎤</button>
+    <textarea id="input" rows="1" placeholder="Сообщение…" maxlength="2000"></textarea>
+    <button class="btn primary" id="send" type="button">Отправить</button>
+
+    <div class="rec-state" id="recState" hidden>
+      <span class="pulse"></span>
+      <span class="rec-label">Запись голосового · <span id="recTime">0:00</span> / 1:00</span>
+      <button class="btn" id="recCancel" type="button">Отмена</button>
+      <button class="btn primary" id="recStop" type="button">Отправить</button>
+    </div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const log = $('log'), input = $('input'), typing = $('typing');
+  const login = $('login'), composer = $('composer'), users = $('users');
+  const title = $('title'), dot = $('dot');
+  const panel = $('stickerPanel');
+  const recState = $('recState'), micBtn = $('micBtn'), stickerBtn = $('stickerBtn');
+
+  const MAX_REC = 60;
+  let ws = null, me = '', room = '';
+  let typingTimer = null, typingSendTimer = null;
+  let unread = 0, baseTitle = 'Чат';
+  let myKey = '';            // токен подключения: по нему сервер понимает «моё сообщение»
+  let mine = new Set();      // id своих сообщений: в истории токена нет
+  let pinnedList = [];
+
+  // ---------- стикеры ----------
+  // Встроенные SVG, без внешних файлов: в сообщении хранится только id.
+  // Стиль: повыше контраст, обводка, мягкая тень — как в мессенджерах.
+  const STICKERS = {
+    cat_happy: {
+      bg: '#FFE08A',
+      svg: '<g stroke="#3A2A12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">' +
+        '<path d="M26 44 L24 16 L44 32 Z" fill="#F5A623"/><path d="M74 44 L76 16 L56 32 Z" fill="#F5A623"/>' +
+        '<path d="M34 34 L33 24 L41 31 Z" fill="#FFB8C6" stroke-width="0"/><path d="M66 34 L67 24 L59 31 Z" fill="#FFB8C6" stroke-width="0"/>' +
+        '<ellipse cx="50" cy="56" rx="28" ry="25" fill="#F5A623"/>' +
+        '<path d="M40 52 q4 -5 9 0" fill="none"/><path d="M51 52 q4 -5 9 0" fill="none"/>' +
+        '<path d="M50 60 l-4 4 h8 Z" fill="#E0607A" stroke-width="2"/>' +
+        '<path d="M43 67 q7 6 14 0" fill="none"/>' +
+        '<path d="M22 56 L8 52 M22 62 L8 63 M78 56 L92 52 M78 62 L92 63" stroke-width="2"/>' +
+        '</g>'
+    },
+    cat_love: {
+      bg: '#FFD3E0',
+      svg: '<g stroke="#8A2440" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">' +
+        '<ellipse cx="50" cy="58" rx="27" ry="24" fill="#FF7A9A"/>' +
+        '<path d="M31 40 L26 18 L46 30 Z" fill="#FF7A9A"/><path d="M69 40 L74 18 L54 30 Z" fill="#FF7A9A"/>' +
+        '<path d="M38 56 q5 -7 10 0" fill="none"/><path d="M52 56 q5 -7 10 0" fill="none"/>' +
+        '<path d="M50 64 l-5 5 h10 Z" fill="#B01030" stroke-width="2"/>' +
+        '<path d="M50 32 C44 22 32 25 33 34 C34 42 42 47 50 54 C58 47 66 42 67 34 C68 25 56 22 50 32 Z" fill="#E8224E" stroke-width="2.5"/>' +
+        '</g>'
+    },
+    cat_sad: {
+      bg: '#CFD8F5',
+      svg: '<g stroke="#26304A" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">' +
+        '<path d="M28 44 L26 18 L45 32 Z" fill="#8FA3D8"/><path d="M72 44 L74 18 L55 32 Z" fill="#8FA3D8"/>' +
+        '<ellipse cx="50" cy="57" rx="27" ry="24" fill="#8FA3D8"/>' +
+        '<path d="M40 50 q5 5 10 0" fill="none"/><path d="M50 50 q5 5 10 0" fill="none"/>' +
+        '<path d="M50 62 l-4 4 h8 Z" fill="#5C6A99" stroke-width="2"/>' +
+        '<path d="M43 72 q7 -6 14 0" fill="none"/>' +
+        '<path d="M69 56 q7 8 0 13 q-7 -5 0 -13 Z" fill="#5AB0F0" stroke-width="2"/>' +
+        '</g>'
+    },
+    thumbs_up: {
+      bg: '#C8F0D2',
+      svg: '<g stroke="#1E5C34" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">' +
+        '<rect x="14" y="46" width="16" height="34" rx="4" fill="#2FA85A"/>' +
+        '<path d="M30 78 V50 L44 30 q8 -10 12 -2 q3 6 -1 14 l-3 8 h22 q9 0 8 9 l-5 22 q-2 8 -10 8 H30 Z" fill="#3FC46E"/>' +
+        '</g>'
+    },
+    heart: {
+      bg: '#FFD6DE',
+      svg: '<g stroke="#8A1230" stroke-width="3" stroke-linejoin="round">' +
+        '<path d="M50 82 C22 62 12 46 20 34 C27 23 42 25 50 37 C58 25 73 23 80 34 C88 46 78 62 50 82 Z" fill="#FF3358"/>' +
+        '<path d="M34 38 C29 39 27 44 28 47" fill="none" stroke="#FFC2CE" stroke-width="4" stroke-linecap="round"/>' +
+        '</g>'
+    },
+    lol: {
+      bg: '#FFF1A8',
+      svg: '<g stroke="#5A4400" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">' +
+        '<circle cx="50" cy="50" r="30" fill="#FFD21E"/>' +
+        '<path d="M36 44 l9 4" fill="none" stroke-width="4"/><path d="M64 44 l-9 4" fill="none" stroke-width="4"/>' +
+        '<path d="M34 56 q16 22 32 0 Z" fill="#4A2C00"/>' +
+        '<path d="M40 64 q10 8 20 0" fill="#FF7A9A" stroke-width="2"/>' +
+        '<path d="M22 24 l-4 -8 M78 24 l4 -8" stroke-width="2.5"/>' +
+        '</g>'
+    },
+    fire: {
+      bg: '#FFE2C6',
+      svg: '<g stroke="#8A3A00" stroke-width="3" stroke-linejoin="round">' +
+        '<path d="M50 14 C62 34 76 42 74 58 C72 74 62 86 50 86 C38 86 28 74 26 58 C25 46 34 40 38 28 C41 38 46 40 48 30 C49 24 50 18 50 14 Z" fill="#FF8A1F"/>' +
+        '<path d="M50 46 C58 58 62 62 60 70 C58 78 52 80 50 80 C46 80 40 76 40 68 C40 60 46 56 50 46 Z" fill="#FFD93D"/>' +
+        '</g>'
+    },
+    thanks: {
+      bg: '#D6F4F8',
+      svg: '<g stroke="#0E5F6E" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">' +
+        '<circle cx="50" cy="52" r="26" fill="#5AD0E0"/>' +
+        '<path d="M34 52 l9 10 l20 -22" fill="none" stroke="#FFFFFF" stroke-width="7"/>' +
+        '<path d="M28 22 l6 6 M72 22 l-6 6 M50 14 v8" stroke="#0E5F6E" stroke-width="2.5"/>' +
+        '</g>'
+    },
+    sleep: {
+      bg: '#E2E6FF',
+      svg: '<g stroke="#3A3F7A" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">' +
+        '<circle cx="48" cy="60" r="24" fill="#B9C1FF"/>' +
+        '<path d="M40 56 q4 4 8 0" fill="none"/><path d="M56 56 q4 4 8 0" fill="none"/>' +
+        '<path d="M44 66 q5 4 10 0" fill="none"/>' +
+        '<path d="M70 30 h14 l-14 14 h14" fill="none" stroke-width="3.5"/>' +
+        '<path d="M74 12 h10 l-10 10 h10" fill="none" stroke-width="3"/>' +
+        '</g>'
+    },
+    party: {
+      bg: '#F0D6FF',
+      svg: '<g stroke="#5B1E8A" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">' +
+        '<circle cx="50" cy="54" r="26" fill="#B060E8"/>' +
+        '<path d="M40 50 q4 -5 8 0" fill="none"/><path d="M52 50 q4 -5 8 0" fill="none"/>' +
+        '<path d="M38 60 q12 14 24 0" fill="none" stroke-width="4"/>' +
+        '<path d="M76 14 L84 34 L64 28 L74 46 L54 46" fill="none" stroke="#FF4D8D" stroke-width="3"/>' +
+        '<path d="M22 20 l6 6 M20 34 l8 0 M30 12 l0 8" stroke="#FF9A3D" stroke-width="2.5"/>' +
+        '</g>'
+    },
+    wow: {
+      bg: '#CFE3FF',
+      svg: '<g stroke="#243B66" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">' +
+        '<circle cx="50" cy="50" r="28" fill="#FFDD8F"/>' +
+        '<circle cx="39" cy="44" r="5" fill="#243B66" stroke-width="0"/><circle cx="61" cy="44" r="5" fill="#243B66" stroke-width="0"/>' +
+        '<ellipse cx="50" cy="64" rx="6" ry="8" fill="#C24A4A" stroke-width="2"/>' +
+        '</g>'
+    }
+  };
+  // Встроенные эмодзи-стикеры: ничего не грузим, шрифтом рисует система.
+  const EMOJI = ['😂', '❤️', '🔥', '👍', '🥰', '😎', '🤬', '😴'];
+  const EMOJI_BG = ['#FFE9A8', '#FFD6DE', '#FFE2C6', '#C8F0D2', '#FFD3E0', '#D6E4FF', '#FFCDCD', '#E2E6FF'];
+
+  const stickerSvg = (id) => {
+    const s = STICKERS[id];
+    if (!s) return '';
+    return '<svg class="st" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">' +
+      '<rect width="100" height="100" rx="18" fill="' + s.bg + '"/>' + s.svg + '</svg>';
+  };
+  const emojiSticker = (i) => {
+    const ch = EMOJI[i];
+    if (!ch) return '';
+    return '<svg class="st" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">' +
+      '<rect width="100" height="100" rx="18" fill="' + EMOJI_BG[i] + '"/>' +
+      '<text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="62">' + ch + '</text></svg>';
+  };
+  const renderSticker = (id) => {
+    if (id && id.startsWith('emoji_')) return emojiSticker(Number(id.slice(6)));
+    return stickerSvg(id);
+  };
+
+  // ---------- свои стикеры ----------
+  // Формат: { packs: [{ id, name, items: [{ key, w, h }] }] }
+  // Картинки лежат на сервере (/media/sticker/...), в списке — только ключи.
+  const PACKS_KEY = 'myStickerPacks';
+  let packs = [];
+  try { packs = JSON.parse(localStorage.getItem(PACKS_KEY) || '[]') || []; } catch { packs = []; }
+  function savePacks() {
+    try { localStorage.setItem(PACKS_KEY, JSON.stringify(packs)); } catch {
+      toast('Не удалось сохранить набор: браузер не даёт место');
+    }
+  }
+
+  let currentTab = 'builtin';
+  const tabsEl = $('stickerTabs'), bodyEl = $('stickerBody'), fileEl = $('stickerFile');
+
+  function renderTabs() {
+    const tabs = [['builtin', 'Встроенные'], ...packs.map((p) => [p.id, p.name.slice(0, 18) || 'Набор'])];
+    tabsEl.innerHTML = tabs
+      .map(([id, name]) => '<button type="button" data-tab="' + esc(id) + '" class="' + (id === currentTab ? 'on' : '') + '">' + esc(name) + '</button>')
+      .join('') + '<button type="button" data-newtab="1">+ Набор</button>';
+  }
+
+  function renderBody() {
+    if (currentTab === 'builtin') {
+      bodyEl.innerHTML =
+        Object.keys(STICKERS)
+          .map((id) => '<button type="button" data-sticker="' + id + '" aria-label="Стикер ' + id + '">' + stickerSvg(id) + '</button>')
+          .join('') +
+        EMOJI.map((ch, i) => '<button type="button" data-sticker="emoji_' + i + '" aria-label="Стикер ' + ch + '">' + emojiSticker(i) + '</button>')
+          .join('');
+      return;
+    }
+    const pack = packs.find((p) => p.id === currentTab);
+    if (!pack || !pack.items.length) {
+      bodyEl.innerHTML = '<div class="sticker-empty">Набор пуст.<br>Нажмите «Загрузить», выберите картинки — они появятся здесь.</div>';
+      return;
+    }
+    bodyEl.innerHTML = pack.items
+      .map((it) => '<button type="button" data-media="' + esc(it.key) + '" data-w="' + it.w + '" data-h="' + it.h + '">' +
+        '<img class="st" loading="lazy" src="/media/' + encodeURIComponent(it.key) + '?room=' + encodeURIComponent(room) + '" alt="">' +
+        '</button>')
+      .join('');
+  }
+
+  function refreshPanel() { renderTabs(); renderBody(); }
+
+  tabsEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.newtab) {
+      currentTab = 'new:' + Date.now().toString(36);
+      packs.push({ id: currentTab, name: 'Мой набор', items: [] });
+      savePacks();
+      refreshPanel();
+      return;
+    }
+    if (b.dataset.tab) { currentTab = b.dataset.tab; refreshPanel(); }
+  });
+
+  bodyEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.sticker) { sendSticker(b.dataset.sticker); return; }
+    if (b.dataset.media) {
+      if (!ws || ws.readyState !== 1) return;
+      ws.send(JSON.stringify({ type: 'media', key: b.dataset.media, w: Number(b.dataset.w) || 0, h: Number(b.dataset.h) || 0 }));
+      closePanel();
+    }
+  });
+
+  // Сжать картинку в браузере: стикер не должен весить мегабайт.
+  async function toStickerFile(file) {
+    const img = await new Promise((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = () => rej(new Error('image'));
+      i.src = URL.createObjectURL(file);
+    });
+    const max = Math.min(320, Math.max(img.width, img.height));
+    const scale = max / Math.max(img.width, img.height);
+    const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    URL.revokeObjectURL(img.src);
+    const blob = await new Promise((res) => c.toBlob(res, 'image/webp', 0.85));
+    return { blob: blob || file, w, h };
+  }
+
+  fileEl.addEventListener('change', async () => {
+    const files = [...fileEl.files].slice(0, 20);
+    fileEl.value = '';
+    if (!files.length) return;
+    let pack = packs.find((p) => p.id === currentTab);
+    if (!pack) {
+      pack = { id: 'pack_' + Date.now().toString(36), name: 'Мой набор', items: [] };
+      packs.push(pack);
+      currentTab = pack.id;
+    }
+    let ok = 0;
+    for (const f of files) {
+      try {
+        const { blob, w, h } = await toStickerFile(f);
+        if (blob.size > 2 * 1024 * 1024) { toast('Файл слишком большой'); continue; }
+        const res = await fetch('/upload?room=' + encodeURIComponent(room), {
+          method: 'POST',
+          headers: { 'content-type': blob.type || 'image/webp' },
+          body: blob,
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const { key } = await res.json();
+        pack.items.push({ key, w, h });
+        ok++;
+      } catch (err) {
+        toast('Не удалось загрузить стикер: ' + (err.message || 'ошибка'));
+      }
+    }
+    savePacks();
+    refreshPanel();
+    if (ok) toast('Добавлено стикеров: ' + ok);
+  });
+
+  function openPanel() { refreshPanel(); panel.hidden = false; }
+  function closePanel() { panel.hidden = true; }
+  $('stickerClose').addEventListener('click', closePanel);
+  stickerBtn.addEventListener('click', () => (panel.hidden ? openPanel() : closePanel()));
+
+  function sendSticker(id) {
+    if (!ws || ws.readyState !== 1) return;
+    ws.send(JSON.stringify({ type: 'sticker', sticker: id }));
+    closePanel();
+  }
+
+  // ---------- утилиты ----------
+  function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  function clock(ts) {
+    const d = new Date(ts || Date.now());
+    return d.getHours().toString().padStart(2, '0') + ':' + d.getMinutes().toString().padStart(2, '0');
+  }
+  function fmtDur(sec) {
+    const s = Math.max(0, Math.round(sec));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  function atBottom() { return log.scrollHeight - log.scrollTop - log.clientHeight < 80; }
+  function scrollDown() { if (atBottom()) log.scrollTop = log.scrollHeight; }
+  function toast(text, ms = 3200) {
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = text;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), ms);
+  }
+
+  function addMessage(m) {
+    const div = document.createElement('div');
+    if (m.system) {
+      div.className = 'sys';
+      div.textContent = m.text;
+    } else {
+      div.className = 'msg' + (m.nick === me ? ' mine' : '') + (m.kind === 'sticker' ? ' sticker' : '') + (m.kind === 'voice' ? ' voice' : '') + (m.deleted ? ' deleted' : '');
+      div.dataset.id = m.id || '';
+      let inner = '<span class="who">' + esc(m.nick) + '</span>';
+      if (m.deleted) {
+        inner += '<span class="gone">Сообщение удалено</span>';
+      } else if (m.kind === 'sticker') {
+        inner += renderSticker(m.sticker) || esc('[' + m.sticker + ']');
+      } else if (m.kind === 'voice') {
+        inner += '<audio controls preload="none" src="/media/' + encodeURIComponent(m.key) + '"></audio>' +
+          '<span class="time">' + (m.duration ? fmtDur(m.duration) + ' · ' : '') + clock(m.ts) + '</span>';
+      } else {
+        inner += '<span class="body">' + esc(m.text) + '</span>' + (m.edited ? '<span class="edited">изменено</span>' : '') +
+          '<span class="time">' + clock(m.ts) + '</span>';
+      }
+      div.innerHTML = inner;
+    }
+    log.appendChild(div);
+    scrollDown();
+    return div;
+  }
+
+  const msgEl = (id) => log.querySelector('.msg[data-id="' + CSS.escape(id) + '"]');
+
+  function applyEdit(id, text, edited) {
+    const el = msgEl(id);
+    if (!el) return;
+    const body = el.querySelector('.body');
+    if (body) body.textContent = text;
+    if (edited && !el.querySelector('.edited')) {
+      const t = document.createElement('span');
+      t.className = 'edited';
+      t.textContent = 'изменено';
+      const time = el.querySelector('.time');
+      el.insertBefore(t, time || null);
+    }
+  }
+
+  function applyDelete(id) {
+    const el = msgEl(id);
+    if (!el) return;
+    el.classList.add('deleted');
+    const keepTime = el.querySelector('.time');
+    el.innerHTML = '<span class="who">' + esc(el.querySelector('.who')?.textContent || '') + '</span>' +
+      '<span class="gone">Сообщение удалено</span>' + (keepTime ? keepTime.outerHTML : '');
+  }
+
+  function renderPinned() {
+    const bar = $('pinned');
+    if (!pinnedList.length) { bar.hidden = true; bar.innerHTML = ''; return; }
+    const last = pinnedList[pinnedList.length - 1];
+    const text = last.deleted ? 'Сообщение удалено'
+      : last.kind === 'voice' ? 'Голосовое сообщение'
+      : last.kind === 'sticker' ? 'Стикер'
+      : (last.text || '');
+    bar.hidden = false;
+    bar.innerHTML = '<span class="pin-ico">📌</span><span class="pin-body">' +
+      (pinnedList.length > 1 ? '(' + pinnedList.length + ') ' : '') +
+      esc(last.nick) + ': ' + esc(text.slice(0, 90)) + '</span><span style="color:var(--muted)">▾</span>';
+  }
+
+  // ---------- меню действий ----------
+  let menuEl = null;
+  function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
+  document.addEventListener('scroll', closeMenu, true);
+  document.addEventListener('click', (e) => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); });
+
+  function openMenu(x, y, m) {
+    closeMenu();
+    const isMine = mine.has(m.id);
+    const isPinned = pinnedList.some((p) => p.id === m.id);
+    const items = [];
+    if (!m.deleted) {
+      if (isMine && m.kind === 'text') items.push(['Изменить', () => startEdit(m)]);
+      items.push([isPinned ? 'Открепить' : 'Закрепить', () => sendAction(isPinned ? 'unpin' : 'pin', m.id)]);
+      if (isMine) items.push(['Удалить', () => confirmDelete(m), 'danger']);
+    } else if (isPinned) {
+      items.push(['Открепить', () => sendAction('unpin', m.id)]);
+    }
+    if (!items.length) {
+      toast('Можно управлять только своими сообщениями');
+      return;
+    }
+    menuEl = document.createElement('div');
+    menuEl.className = 'menu';
+    for (const [label, fn, cls] of items) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      if (cls) b.className = cls;
+      b.addEventListener('click', () => { closeMenu(); fn(); });
+      menuEl.appendChild(b);
+    }
+    document.body.appendChild(menuEl);
+    const r = menuEl.getBoundingClientRect();
+    menuEl.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+    menuEl.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+  }
+
+  function sendAction(type, id, extra) {
+    if (!ws || ws.readyState !== 1) return;
+    ws.send(JSON.stringify({ type, id, ...(extra || {}) }));
+  }
+  function messageById(id) { return lastMessages.get(id) || { id, kind: 'text', text: '', nick: '' }; }
+
+  // Долгое нажатие — меню на телефоне; правый клик — на компьютере.
+  // На audio и ссылках не перехватываем: там свои действия браузера.
+  let pressTimer = null, longPressed = false;
+  log.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.msg');
+    if (!el || !el.dataset.id || e.target.closest('audio')) return;
+    longPressed = false;
+    const x = e.clientX, y = e.clientY;
+    pressTimer = setTimeout(() => {
+      longPressed = true;
+      openMenu(x, y, messageById(el.dataset.id));
+    }, 500);
+  });
+  ['pointerup', 'pointercancel', 'pointermove', 'scroll'].forEach((ev) =>
+    log.addEventListener(ev, () => clearTimeout(pressTimer), { passive: true }));
+  log.addEventListener('click', (e) => { if (longPressed) { e.preventDefault(); e.stopPropagation(); longPressed = false; } }, true);
+  log.addEventListener('contextmenu', (e) => {
+    const el = e.target.closest('.msg');
+    if (!el || !el.dataset.id) return;
+    e.preventDefault();
+    openMenu(e.clientX, e.clientY, messageById(el.dataset.id));
+  });
+
+  const lastMessages = new Map();
+
+  // ---------- правка ----------
+  function startEdit(m) {
+    const box = document.createElement('div');
+    box.className = 'sheet';
+    box.innerHTML = '<div class="box"><h3>Изменить сообщение</h3>' +
+      '<textarea id="editText" rows="3" maxlength="2000"></textarea>' +
+      '<div class="row"><button class="btn" id="editCancel" type="button">Отмена</button>' +
+      '<button class="btn primary" id="editSave" type="button">Сохранить</button></div></div>';
+    document.body.appendChild(box);
+    const ta = box.querySelector('#editText');
+    ta.value = m.text || '';
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+    const close = () => box.remove();
+    box.querySelector('#editCancel').addEventListener('click', close);
+    box.querySelector('#editSave').addEventListener('click', () => {
+      const text = ta.value.trim();
+      if (!text) { toast('Пустое сообщение нельзя сохранить'); return; }
+      sendAction('edit', m.id, { text });
+      close();
+    });
+    box.addEventListener('click', (e) => { if (e.target === box) close(); });
+  }
+
+  function confirmDelete(m) {
+    const box = document.createElement('div');
+    box.className = 'sheet';
+    box.innerHTML = '<div class="box"><h3>Удалить сообщение?</h3>' +
+      '<p style="color:var(--muted); font-size:13px; margin:0">У собеседников останется пометка «Сообщение удалено».</p>' +
+      '<div class="row"><button class="btn" id="delCancel" type="button">Отмена</button>' +
+      '<button class="btn" id="delOk" type="button" style="border-color:#7a3232; color:#ff8a8a">Удалить</button></div></div>';
+    document.body.appendChild(box);
+    const close = () => box.remove();
+    box.querySelector('#delCancel').addEventListener('click', close);
+    box.querySelector('#delOk').addEventListener('click', () => { sendAction('delete', m.id); close(); });
+    box.addEventListener('click', (e) => { if (e.target === box) close(); });
+  }
+
+  $('pinned').addEventListener('click', () => {
+    if (!pinnedList.length) { toast('Нет закреплённых сообщений'); return; }
+    const box = document.createElement('div');
+    box.className = 'sheet';
+    box.innerHTML = '<div class="box"><h3>Закреплённые</h3><div id="pinList" style="display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto"></div>' +
+      '<div class="row"><button class="btn" id="pinClose" type="button">Закрыть</button></div></div>';
+    const list = box.querySelector('#pinList');
+    for (const p of [...pinnedList].reverse()) {
+      const row = document.createElement('div');
+      const text = p.deleted ? 'Сообщение удалено' : p.kind === 'voice' ? '🎤 Голосовое сообщение'
+        : p.kind === 'sticker' ? '😊 Стикер' : (p.text || '');
+      row.className = 'chip';
+      row.style.maxWidth = '100%';
+      row.style.whiteSpace = 'normal';
+      row.textContent = p.nick + ': ' + text;
+      row.addEventListener('click', () => {
+        box.remove();
+        const el = msgEl(p.id);
+        if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.style.outline = '2px solid var(--accent)'; setTimeout(() => (el.style.outline = ''), 1200); }
+        else toast('Сообщения уже нет в истории');
+      });
+      list.appendChild(row);
+    }
+    document.body.appendChild(box);
+    box.querySelector('#pinClose').addEventListener('click', () => box.remove());
+    box.addEventListener('click', (e) => { if (e.target === box) box.remove(); });
+  });
+
+  function setConnected(on) {
+    dot.className = 'dot ' + (on ? 'on' : 'off');
+    title.innerHTML = '#' + esc(room) + ' <small>— ' + (on ? 'на связи' : 'нет соединения') + '</small>';
+    document.title = unread && !on ? '(' + unread + ') ' + baseTitle : baseTitle;
+  }
+
+  function renderUsers(list) {
+    users.innerHTML = '<span class="count">' + list.length + ' онлайн</span>';
+    for (const u of list) {
+      const s = document.createElement('span');
+      s.className = 'chip' + (u.nick === me ? ' me' : '');
+      s.textContent = u.nick;
+      users.appendChild(s);
+    }
+  }
+
+  // ---------- уведомления ----------
+  const notifBanner = $('notifBanner'), notifText = $('notifText');
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+  function notifSupported() { return 'Notification' in window && 'serviceWorker' in navigator; }
+
+  function refreshNotifUI() {
+    if (!notifSupported()) {
+      notifBanner.hidden = false;
+      notifText.textContent = 'Браузер не поддерживает уведомления';
+      $('notifEnable').hidden = true;
+      return;
+    }
+    if (Notification.permission === 'granted') { notifBanner.hidden = true; return; }
+    if (Notification.permission === 'denied') {
+      notifBanner.hidden = false;
+      notifText.textContent = 'Уведомления запрещены в настройках браузера';
+      $('notifEnable').hidden = true;
+      return;
+    }
+    notifBanner.hidden = false;
+    $('notifEnable').hidden = false;
+    notifText.textContent = isIOS && !standalone
+      ? 'На iPhone уведомления работают после «На экран «Домой»» в Safari (iOS 16.4+)'
+      : 'Включить уведомления о новых сообщениях';
+  }
+
+  async function askNotifications() {
+    if (!notifSupported()) return;
+    const p = await Notification.requestPermission();
+    refreshNotifUI();
+    if (p === 'granted') notify('Уведомления включены', 'Теперь вы узнаете о новых сообщениях');
+  }
+
+  $('notifEnable').addEventListener('click', askNotifications);
+  $('bell').addEventListener('click', () => {
+    if (Notification.permission === 'granted') {
+      notify('Уведомления включены', 'Всё работает — это проверка');
+    } else askNotifications();
+  });
+
+  function notify(titleText, body) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const opts = { body, icon: '/icon-192.png', badge: '/icon-192.png', tag: 'chat' };
+    if (!standalone && !isIOS) { try { new Notification(titleText, opts); return; } catch {} }
+    navigator.serviceWorker?.ready
+      .then((reg) => reg.showNotification(titleText, opts))
+      .catch(() => { try { new Notification(titleText, opts); } catch {} });
+  }
+
+  function badge(count) {
+    unread = count;
+    if ('setAppBadge' in navigator) {
+      if (count) navigator.setAppBadge(count).catch(() => {});
+      else navigator.clearAppBadge?.().catch(() => {});
+    }
+    document.title = count ? '(' + count + ') ' + baseTitle : baseTitle;
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) badge(0);
+  });
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  }
+
+  // ---------- подключение ----------
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const q = '?room=' + encodeURIComponent(room) + '&nick=' + encodeURIComponent(me);
+    ws = new WebSocket(proto + '//' + location.host + '/ws' + q);
+    dot.className = 'dot';
+
+    ws.onopen = () => {
+      setConnected(true);
+      navigator.serviceWorker?.ready.then((r) => r.active?.postMessage({ type: 'hello' })).catch(() => {});
+    };
+    ws.onclose = () => {
+      setConnected(false);
+      typing.textContent = '';
+      if (me) setTimeout(connect, 2000);
+    };
+    ws.onmessage = (e) => {
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.type === 'history') {
+        log.innerHTML = '';
+        lastMessages.clear();
+        mine.clear();
+        myKey = m.token || '';
+        // Сервер не отдаёт токен автора, поэтому «свои» сообщения узнаём по нику
+        // в истории на момент входа — это приближение, но без аккаунтов точнее не выйдет.
+        for (const x of m.messages) {
+          lastMessages.set(x.id, x);
+          if (!x.system && x.nick === me) mine.add(x.id);
+          addMessage(x);
+        }
+        pinnedList = m.pinned || [];
+        renderPinned();
+      }
+      else if (m.type === 'msg') {
+        lastMessages.set(m.id, m);
+        if (m.nick === me && !m.system) mine.add(m.id);
+        addMessage(m);
+        const own = m.nick === me || m.system;
+        if (!own && document.hidden) {
+          const preview = m.kind === 'voice' ? '🎤 Голосовое сообщение'
+            : m.kind === 'sticker' ? '😊 Стикер'
+            : (m.text || '').slice(0, 120);
+          notify(m.nick + ' · #' + room, preview);
+          badge(unread + 1);
+        }
+      }
+      else if (m.type === 'edit') {
+        const stored = lastMessages.get(m.id);
+        if (stored) { stored.text = m.text; stored.edited = true; }
+        applyEdit(m.id, m.text, m.edited);
+        if (pinnedList.some((p) => p.id === m.id)) renderPinned();
+      }
+      else if (m.type === 'delete') {
+        const stored = lastMessages.get(m.id);
+        if (stored) stored.deleted = true;
+        applyDelete(m.id);
+        if (m.pinned) { pinnedList = m.pinned; renderPinned(); }
+      }
+      else if (m.type === 'pinned') {
+        pinnedList = m.pinned || [];
+        renderPinned();
+      }
+      else if (m.type === 'users') renderUsers(m.users);
+      else if (m.type === 'typing') {
+        if (m.on) {
+          typing.textContent = m.nick + ' печатает…';
+          clearTimeout(typingTimer);
+          typingTimer = setTimeout(() => (typing.textContent = ''), 2500);
+        } else if (typing.textContent.startsWith(m.nick)) typing.textContent = '';
+      }
+    };
+  }
+
+  function send() {
+    const text = input.value.trim();
+    if (!text || !ws || ws.readyState !== 1) return;
+    ws.send(JSON.stringify({ type: 'msg', text }));
+    input.value = '';
+    input.style.height = 'auto';
+    input.focus();
+    if (typingSendTimer) ws.send(JSON.stringify({ type: 'typing', on: false }));
+  }
+
+  function notifyTyping() {
+    if (!ws || ws.readyState !== 1) return;
+    if (!typingSendTimer) ws.send(JSON.stringify({ type: 'typing', on: true }));
+    clearTimeout(typingSendTimer);
+    typingSendTimer = setTimeout(() => {
+      typingSendTimer = null;
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'typing', on: false }));
+    }, 1800);
+  }
+
+  // ---------- голосовые ----------
+  let recorder = null, chunks = [], startedAt = 0, recTimer = null, cancelled = false;
+
+  function showRecording(on) {
+    recState.hidden = !on;
+    composer.querySelector('textarea').classList.toggle('hidden', on);
+    micBtn.classList.toggle('hidden', on);
+    stickerBtn.classList.toggle('hidden', on);
+    $('send').classList.toggle('hidden', on);
+  }
+
+  function stopTimer() { clearInterval(recTimer); recTimer = null; }
+
+  async function startRecording() {
+    if (recorder) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      toast('Нет доступа к микрофону — разрешите его в настройках браузера');
+      return;
+    }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      toast('Нет доступа к микрофону — разрешите его в настройках браузера');
+      return;
+    }
+    const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+    const mimeType = types.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+    try {
+      recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+    } catch (e) {
+      stream.getTracks().forEach((t) => t.stop());
+      toast('Браузер не умеет записывать звук');
+      return;
+    }
+    chunks = []; cancelled = false;
+    recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    recorder.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      stopTimer(); showRecording(false);
+      const duration = (Date.now() - startedAt) / 1000;
+      const type = recorder.mimeType || 'audio/webm';
+      recorder = null;
+      if (cancelled) return;
+      const blob = new Blob(chunks, { type: type.split(';')[0] });
+      if (blob.size < 1200 || duration < 0.7) { toast('Слишком короткая запись'); return; }
+      try {
+        const res = await fetch('/upload?room=' + encodeURIComponent(room), { method: 'POST', headers: { 'content-type': blob.type }, body: blob });
+        if (!res.ok) throw new Error(await res.text());
+        const { key } = await res.json();
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'voice', key, duration }));
+      } catch (e) {
+        toast('Не удалось отправить голосовое: ' + (e.message || 'ошибка'));
+      }
+    };
+    startedAt = Date.now();
+    recorder.start(250);
+    showRecording(true);
+    $('recTime').textContent = '0:00';
+    recTimer = setInterval(() => {
+      const s = (Date.now() - startedAt) / 1000;
+      $('recTime').textContent = fmtDur(s);
+      if (s >= MAX_REC) finishRecording(false);
+    }, 200);
+  }
+
+  function finishRecording(cancel) {
+    if (!recorder) return;
+    cancelled = cancel;
+    try { recorder.stop(); } catch { showRecording(false); recorder = null; }
+  }
+
+  micBtn.addEventListener('click', startRecording);
+  $('recStop').addEventListener('click', () => finishRecording(false));
+  $('recCancel').addEventListener('click', () => finishRecording(true));
+
+  // ---------- вход/выход ----------
+  $('loginForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    me = $('nick').value.trim().slice(0, 24);
+    room = $('room').value.trim().toLowerCase().slice(0, 40);
+    if (!me || !room) return;
+    baseTitle = '#' + room + ' — Чат';
+    login.classList.add('hidden');
+    composer.hidden = false;
+    users.hidden = false;
+    try { sessionStorage.setItem('nick', me); localStorage.setItem('lastRoom', room); } catch {}
+    refreshNotifUI();
+    connect();
+    input.focus();
+  });
+
+  $('send').addEventListener('click', send);
+  input.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 140) + 'px';
+    notifyTyping();
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+
+  $('leave').addEventListener('click', () => {
+    me = '';
+    if (ws) { ws.onclose = null; ws.close(); ws = null; }
+    log.innerHTML = '';
+    typing.textContent = '';
+    users.innerHTML = '';
+    panel.hidden = true;
+    composer.hidden = true;
+    users.hidden = true;
+    notifBanner.hidden = true;
+    login.classList.remove('hidden');
+    dot.className = 'dot';
+    badge(0);
+    baseTitle = 'Чат';
+    document.title = baseTitle;
+    title.innerHTML = 'Чат <small>— вышел</small>';
+  });
+
+  try {
+    const last = localStorage.getItem('lastRoom');
+    if (last) $('room').value = last;
+    const n = sessionStorage.getItem('nick');
+    if (n) $('nick').value = n;
+  } catch {}
+  $('nick').focus();
+})();
+</script>
+</body>
+</html>
